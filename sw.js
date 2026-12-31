@@ -1,4 +1,4 @@
-const CACHE='palet-apero-v16';
+const CACHE='palet-apero-v17';
 const CORE=['./','./index.html','./manifest.webmanifest','./opencv.js'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting()));
