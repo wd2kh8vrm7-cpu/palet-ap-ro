@@ -45,7 +45,7 @@ video{width:100%;height:100%;object-fit:cover;display:none}canvas{display:none;w
 .aimFixed{width:72px;height:72px;border-style:dashed;opacity:.85}
 .aimStatus{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:18px;background:#04140dcc;border:1px solid #ffffff55;color:#fff;font-size:12px;font-weight:800;white-space:nowrap;letter-spacing:.5px}
 .versionTag{margin-top:5px;text-align:center;font-size:10px;letter-spacing:1.2px;color:#91ad9a;opacity:.8;font-weight:700}\n</style></head><body><main class="app">
-<header><div class="logo">Palet’<span>Apéro</span></div><div class="slogan">ON MESURE LES PALETS, PAS LES VERRES !</div><div class="versionTag">VERSION 2.9</div></header>
+<header><div class="logo">Palet’<span>Apéro</span></div><div class="slogan">ON MESURE LES PALETS, PAS LES VERRES !</div><div class="versionTag">VERSION 3.0</div></header>
 <section id="scoreScreen" class="screen active">
 <h2>SCORE</h2><div class="teams">
 <div class="team"><button class="coinbtn" id="smoothBtn" aria-label="Ajouter un point aux lisses"><span class="coin"></span><span class="plus">+</span></button><div class="name" style="color:#a4f05c">LISSES</div><div class="score" id="smoothScore">0</div></div>
@@ -57,14 +57,14 @@ video{width:100%;height:100%;object-fit:cover;display:none}canvas{display:none;w
 <section id="measureScreen" class="screen">
 <button class="back" id="backScore">← Retour au score</button><h2>MODE MESURE</h2>
 <div class="cameraBox" id="cameraBox"><video id="video" playsinline autoplay muted></video><canvas id="shot"></canvas><div class="guide" id="guide"></div><div class="aimLayer" id="aimLayer"><div class="aimFixed"></div><div class="aimMoving" id="aimMoving"></div><div class="aimStatus" id="aimStatus">ALIGNE LES DEUX CERCLES</div></div><div class="cameraMsg" id="cameraMsg">La caméra démarre automatiquement. Cadre toute la surface grise.</div></div>
-<p class="tip" id="tip">Place le téléphone au-dessus de la planche, le plus verticalement possible. Garde les quatre coins visibles et évite les reflets.</p>
+<p class="tip" id="tip">Place le téléphone au-dessus de la planche, le plus verticalement possible. Garde les quatre coins visibles et évite les reflets.</p><p class="tip" id="manualTip" style="display:none">Touchez les quatre coins de la plaque grise, dans l’ordre : haut-gauche, haut-droite, bas-droite, bas-gauche. Évitez le feutre.</p>
 <div class="actions"><button class="btn" id="detectNow" style="display:none">ANALYSER L’IMAGE</button><label class="btn" style="text-align:center;display:block">TESTER AVEC UNE PHOTO<input id="photoTest" type="file" accept="image/*" style="display:none"></label><button class="btn" id="freeze" style="display:none">FIGER L’IMAGE (TEST)</button><button class="btn" id="retake" style="display:none">REPRENDRE LA VIDÉO</button></div><p class="tip" id="detectInfo">La caméra démarre à l’entrée du mode mesure. La surface grise est détectée, redressée et analysée.</p>
 </section>
 <section id="resultScreen" class="screen">
 <button class="back" id="resultBack">← Retour au score</button><h2>RÉSULTAT DE MESURE</h2>
 <div class="results"><img id="frozen" alt="Image figée de la planche"><div class="resultplaceholder" id="resultplaceholder">Image figée. Analyse en cours…</div></div><div id="resultDiagnostic" class="resultrow" style="display:block;margin-top:12px;line-height:1.45"><strong id="resultDiagnosticText">Analyse en attente…</strong></div>
-<div id="detectionSummary" class="resultrow" style="display:none"><span>Détection expérimentale</span><strong id="detectedCount">—</strong></div><p class="tip">La surface de jeu est redressée selon les bords détectés. L’échelle en mm est estimée à partir du diamètre des palets. 1 = palet le plus proche du maître.</p>
-<div class="actions"><button class="btn" id="again">REPRENDRE LA MESURE</button><button class="btn primary" id="resultHome">RETOUR AU SCORE</button></div>
+<div id="detectionSummary" class="resultrow" style="display:none"><span>Détection expérimentale</span><strong id="detectedCount">—</strong></div><p class="tip">La surface peut être délimitée manuellement en touchant ses quatre coins. Les mesures restent expérimentales. 1 = palet le plus proche du maître.</p>
+<div class="actions"><button class="btn" id="manualBoard">DÉLIMITER LA PLAQUE MANUELLEMENT</button><button class="btn" id="again">REPRENDRE LA MESURE</button><button class="btn primary" id="resultHome">RETOUR AU SCORE</button></div>
 </section></main>
 <div class="overlay" id="overlay"><div class="modal"><div class="emoji" id="winEmoji">🏆🍻</div><h1 id="winTitle">VICTOIRE !</h1><p id="winText"></p><button id="newGame">Nouvelle partie</button></div></div>
 <script async src="./opencv.js" id="opencvScript"></script><script>
@@ -75,36 +75,64 @@ function screen(id){['scoreScreen','measureScreen','resultScreen'].forEach(x=>$(
 
 
 let calibrationMode=false, calibrationPoints=[], calibrationSource=null;
+window.lastCapturedCanvas=null;
 function beginCalibration(canvas){
  calibrationSource=canvas;calibrationPoints=[];calibrationMode=true;
- $('shot').width=canvas.width;$('shot').height=canvas.height;
- $('shot').getContext('2d').drawImage(canvas,0,0);
- $('shot').style.display='block';$('video').style.display='none';
- $('cameraMsg').textContent="Touchez les 4 coins intérieurs de la planche dans l'ordre : haut-gauche, haut-droite, bas-droite, bas-gauche.";
- $('detectInfo').textContent="Calibration manuelle : touchez précisément les quatre coins de la planche.";
+ const shot=$('shot');
+ shot.width=canvas.width;shot.height=canvas.height;
+ shot.getContext('2d').drawImage(canvas,0,0);
+ shot.style.display='block';$('video').style.display='none';
+ $('aimLayer').style.display='none';$('guide').style.display='none';
+ $('manualTip').style.display='block';
+ $('cameraMsg').textContent="Touchez les quatre coins de la plaque grise.";
+ $('detectInfo').textContent="Point 1/4 : coin haut-gauche de la plaque grise.";
+ screen('measureScreen');
 }
 function drawCalibrationPoints(){
  const c=$('shot'),ctx=c.getContext('2d');ctx.drawImage(calibrationSource,0,0);
- calibrationPoints.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(8,c.width*.012),0,Math.PI*2);ctx.fillStyle='#ffb347';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#071b13';ctx.stroke();ctx.fillStyle='#071b13';ctx.font=`bold ${Math.max(14,c.width*.02)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),p.x,p.y);});
+ calibrationPoints.forEach((p,i)=>{
+  ctx.beginPath();ctx.arc(p.x,p.y,Math.max(9,c.width*.012),0,Math.PI*2);
+  ctx.fillStyle='#ffb347';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#071b13';ctx.stroke();
+  ctx.fillStyle='#071b13';ctx.font=`bold ${Math.max(14,c.width*.02)}px sans-serif`;
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),p.x,p.y);
+ });
 }
 function rectifyBoard(){
  if(calibrationPoints.length!==4||!window.cv)return;
  let src=null,dst=null,srcPts=null,dstPts=null,transform=null;
  try{
   src=cv.imread(calibrationSource);dst=new cv.Mat();
-  srcPts=cv.matFromArray(4,1,cv.CV_32FC2,calibrationPoints.flatMap(p=>[p.x,p.y]));
-  const size=900;
-  dstPts=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,size-1,0,size-1,size-1,0,size-1]);
+  const p=calibrationPoints;
+  const w=(Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y)+Math.hypot(p[2].x-p[3].x,p[2].y-p[3].y))/2;
+  const h=(Math.hypot(p[3].x-p[0].x,p[3].y-p[0].y)+Math.hypot(p[2].x-p[1].x,p[2].y-p[1].y))/2;
+  const outW=900,outH=Math.max(500,Math.min(1200,Math.round(outW*h/w)));
+  srcPts=cv.matFromArray(4,1,cv.CV_32FC2,p.flatMap(q=>[q.x,q.y]));
+  dstPts=cv.matFromArray(4,1,cv.CV_32FC2,[0,0,outW-1,0,outW-1,outH-1,0,outH-1]);
   transform=cv.getPerspectiveTransform(srcPts,dstPts);
-  cv.warpPerspective(src,dst,transform,new cv.Size(size,size),cv.INTER_LINEAR,cv.BORDER_CONSTANT,new cv.Scalar());
-  let rect=document.createElement('canvas');rect.width=size;rect.height=size;cv.imshow(rect,dst);
-  calibrationMode=false;calibrationSource=null;
-  $('cameraMsg').textContent="Planche redressée. Analyse des palets…";
+  cv.warpPerspective(src,dst,transform,new cv.Size(outW,outH),cv.INTER_LINEAR,cv.BORDER_CONSTANT,new cv.Scalar(0,0,0,255));
+  const rect=document.createElement('canvas');rect.width=outW;rect.height=outH;cv.imshow(rect,dst);
+  calibrationMode=false;calibrationSource=null;$('manualTip').style.display='none';
+  $('cameraMsg').textContent="Surface délimitée manuellement. Analyse des palets…";
   const annotated=detectCircles(rect);
-  if(annotated){$('frozen').src=annotated.toDataURL('image/jpeg',.94);$('frozen').style.display='block';$('resultplaceholder').style.display='none';screen('resultScreen');}
- }catch(e){$('detectInfo').textContent="Calibration impossible : "+e.message;}
- finally{[src,dst,srcPts,dstPts,transform].forEach(x=>{if(x&&x.delete)x.delete();});}
+  $('frozen').src=(annotated||rect).toDataURL('image/jpeg',.94);
+  $('frozen').style.display='block';$('resultplaceholder').style.display='none';
+  showDiagnostic(annotated?$('detectInfo').textContent:"La plaque est redressée, mais la détection des palets a échoué.","error");
+  screen('resultScreen');
+ }catch(e){
+  showDiagnostic("Calibration manuelle impossible : "+e.message,"error");
+  screen('resultScreen');
+ }finally{[src,dst,srcPts,dstPts,transform].forEach(x=>{if(x&&x.delete)x.delete();});}
 }
+$('shot').addEventListener('click',e=>{
+ if(!calibrationMode||!calibrationSource)return;
+ const rect=$('shot').getBoundingClientRect();
+ const x=(e.clientX-rect.left)*$('shot').width/rect.width;
+ const y=(e.clientY-rect.top)*$('shot').height/rect.height;
+ calibrationPoints.push({x,y});drawCalibrationPoints();
+ const order=['haut-gauche','haut-droite','bas-droite','bas-gauche'];
+ if(calibrationPoints.length<4)$('detectInfo').textContent=`Point ${calibrationPoints.length+1}/4 : coin ${order[calibrationPoints.length]} de la plaque grise.`;
+ else rectifyBoard();
+});
 function findBoardAndRectify(sourceCanvas){
  if(!cvReady||!window.cv)throw new Error("OpenCV n’est pas encore prêt.");
  let src=cv.imread(sourceCanvas),gray=new cv.Mat(),blur=new cv.Mat(),edges=new cv.Mat(),closed=new cv.Mat(),kernel=null,contours=new cv.MatVector(),hier=new cv.Mat(),best=null,transform=null,srcPts=null,dstPts=null,warped=new cv.Mat();
@@ -199,6 +227,7 @@ function showDiagnostic(message, kind="info"){
  if(box&&txt){box.style.display="block";txt.textContent=message;box.style.borderColor=kind==="error"?"#ff8b72":"#a4f05c";txt.style.color=kind==="error"?"#ffb09d":"#dcefe1";}
 }
 function analyzeCapturedCanvas(canvas){
+ window.lastCapturedCanvas=canvas;
  // Toujours conserver une image visible, même si la détection du plateau échoue.
  try{
   $("frozen").src=canvas.toDataURL("image/jpeg",.94);
@@ -308,6 +337,7 @@ $('freeze').onclick=()=>{let v=$('video'),c=$('shot');if(!v.videoWidth)return; c
 
 $('detectNow').onclick=()=>{let v=$('video');if(!v.videoWidth)return;let c=document.createElement('canvas');c.width=Math.min(900,v.videoWidth);c.height=Math.round(c.width*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);let result=detectCircles(c);if(result){$('shot').width=result.width;$('shot').height=result.height;$('shot').getContext('2d').drawImage(result,0,0);$('shot').style.display='block';$('video').style.display='none';$('cameraMsg').textContent="Contours verts : cercles candidats. Orange : plus petit candidat (maître potentiel).";$('retake').style.display='block';$('freeze').style.display='none';}}
 $('photoTest').onchange=e=>{let f=e.target.files[0];if(!f)return;let img=new Image();img.onload=()=>{let c=canvasFromImage(img);$('video').style.display='none';analyzeCapturedCanvas(c);};img.src=URL.createObjectURL(f);};
+$('manualBoard').onclick=()=>{if(window.lastCapturedCanvas)beginCalibration(window.lastCapturedCanvas);else showDiagnostic('Aucune photo disponible. Reprends une mesure.','error');};
 
 
 $('retake').onclick=()=>{detachOrientation();stopCamera();$('aimLayer').style.display='none';$('video').style.display='none';$('shot').style.display='none';screen('measureScreen');startCamera()};
