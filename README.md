@@ -1,1 +1,0 @@
-# palet-ap-ro
