@@ -1,16 +1,12 @@
-Palet’Apéro — prototype v2.2
+PALET’APÉRO v2.4 — prototype expérimental
 
-OpenCV.js est inclus localement dans ce projet (fichier opencv.js).
-Le fichier inclut également son module WebAssembly : aucun téléchargement séparé n'est requis.
-Aucune application OpenCV n'est à installer sur l'iPhone.
+- Caméra lancée à l’entrée du mode mesure (premier appui utilisateur = permission iOS).
+- Arrêt du flux au retour au score et redémarrage pour une nouvelle mesure.
+- Détection des quatre bords de la surface de jeu par contours OpenCV.
+- Redressement projectif vers une surface carrée de 450 x 450 mm.
+- Détection des objets uniquement dans la surface redressée.
+- Estimation maître/palets par rayons nominaux.
+- Classement des distances bord à bord.
 
-Mise en ligne initiale :
-1. Publier tous les fichiers de ce ZIP sur un hébergement HTTPS (par exemple GitHub Pages).
-2. Ouvrir l'adresse dans Safari sur l'iPhone.
-3. Ajouter à l'écran d'accueil.
-4. Laisser la première ouverture se terminer avec Internet : le service worker met en cache
-   index.html, le manifeste et opencv.js (environ 11 Mo).
-5. Après activation du cache, l'application peut démarrer hors connexion.
-
-Important : le service worker ne peut être installé qu'en HTTPS (ou localhost).
-Le prototype de mesure reste expérimental et les distances ne sont pas certifiées pour arbitrage.
+IMPORTANT : la détection automatique des quatre coins et des cercles est expérimentale. Elle peut échouer selon les contrastes, reflets, ombres ou contours visibles. Les mesures ne sont pas homologuées et ne doivent pas servir à arbitrer un match. Valider sur plusieurs plateaux et avec des distances de référence.
+Ouvrir via HTTPS dans Safari.
