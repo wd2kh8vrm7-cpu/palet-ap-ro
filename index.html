@@ -45,7 +45,7 @@ video{width:100%;height:100%;object-fit:cover;display:none}canvas{display:none;w
 .aimFixed{width:72px;height:72px;border-style:dashed;opacity:.85}
 .aimStatus{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:18px;background:#04140dcc;border:1px solid #ffffff55;color:#fff;font-size:12px;font-weight:800;white-space:nowrap;letter-spacing:.5px}
 .versionTag{margin-top:5px;text-align:center;font-size:10px;letter-spacing:1.2px;color:#91ad9a;opacity:.8;font-weight:700}\n</style></head><body><main class="app">
-<header><div class="logo">Palet’<span>Apéro</span></div><div class="slogan">ON MESURE LES PALETS, PAS LES VERRES !</div><div class="versionTag">VERSION 3.3</div></header>
+<header><div class="logo">Palet’<span>Apéro</span></div><div class="slogan">ON MESURE LES PALETS, PAS LES VERRES !</div><div class="versionTag">VERSION 3.4</div></header>
 <section id="scoreScreen" class="screen active">
 <h2>SCORE</h2><div class="teams">
 <div class="team"><button class="coinbtn" id="smoothBtn" aria-label="Ajouter un point aux lisses"><span class="coin"></span><span class="plus">+</span></button><div class="name" style="color:#a4f05c">LISSES</div><div class="score" id="smoothScore">0</div></div>
@@ -153,15 +153,13 @@ function findBoardAndRectify(sourceCanvas){
     cv.approxPolyDP(c,poly,Math.max(2,.035*peri),true);
     if(poly.rows===4&&cv.isContourConvex(poly)){
      const area=Math.abs(cv.contourArea(poly));
-     // Priorité au carré intérieur de la plaque grise : le contour extérieur
-     // du tapis/feutrine est généralement beaucoup plus grand.
-     if(area>imageArea*.055&&area<imageArea*.38){
+     if(area>imageArea*.12&&area<imageArea*.98){
       const pts=[];for(let j=0;j<4;j++)pts.push({x:poly.data32S[j*2],y:poly.data32S[j*2+1]});
       const lens=pts.map((p,j)=>Math.hypot(p.x-pts[(j+1)%4].x,p.y-pts[(j+1)%4].y)).sort((a,b)=>a-b);
       const ratio=lens[0]/lens[3];
       const cx=pts.reduce((a,p)=>a+p.x,0)/4,cy=pts.reduce((a,p)=>a+p.y,0)/4;
       const centerPenalty=Math.hypot((cx-W/2)/W,(cy-H/2)/H);
-      if(ratio>.68 && centerPenalty<.48)candidates.push({poly,area,ratio,centerPenalty,pts});
+      if(ratio>.42 && centerPenalty<.48)candidates.push({poly,area,ratio,centerPenalty,pts});
       else poly.delete();
      }else poly.delete();
     }else poly.delete();
@@ -207,22 +205,17 @@ function detectCircles(sourceCanvas){
   const pixels=cv.imread(sourceCanvas);
   const rgba=pixels.data;
   function metalScore(c){
-   let warm=0,neutralBright=0,total=0,sum=0,sum2=0;
+   let warm=0,total=0;
    const inner=c.r*.62,step=Math.max(2,Math.round(c.r/9));
    for(let yy=Math.max(0,Math.floor(c.y-inner));yy<=Math.min(H-1,Math.ceil(c.y+inner));yy+=step){
     for(let xx=Math.max(0,Math.floor(c.x-inner));xx<=Math.min(W-1,Math.ceil(c.x+inner));xx+=step){
      if((xx-c.x)*(xx-c.x)+(yy-c.y)*(yy-c.y)>inner*inner)continue;
-     const k=(yy*W+xx)*4,R=rgba[k],G=rgba[k+1],B=rgba[k+2],Y=.299*R+.587*G+.114*B;
-     total++;sum+=Y;sum2+=Y*Y;
+     const k=(yy*W+xx)*4,R=rgba[k],G=rgba[k+1],B=rgba[k+2];
+     total++;
      if(R>58 && R-G>6 && G-B>4 && (R-B)>15)warm++;
-     if(Y>105 && Math.max(R,G,B)-Math.min(R,G,B)<42)neutralBright++;
     }
    }
-   const warmRatio=total?warm/total:0,neutralRatio=total?neutralBright/total:0;
-   const mean=total?sum/total:0,variance=total?Math.max(0,sum2/total-mean*mean):0;
-   // Accepte aussi les palets acier/argentés : gris clair, mais suffisamment
-   // lumineux et avec une texture/reflet interne. Le maître cuivre reste accepté.
-   return Math.max(warmRatio, neutralRatio>=.38 && mean>105 && variance>180 ? neutralRatio : 0);
+   return total?warm/total:0;
   }
   const raw=[];
   for(let i=0;i<circles.cols;i++){
